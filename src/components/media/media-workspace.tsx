@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { downloadFile, formatBytes } from "@/lib/download-manager";
-import { extractVideoFrame, recordVideo } from "@/lib/video-utils";
+import { extractVideoFrame, readMediaDuration, recordVideo } from "@/lib/video-utils";
 import { exportWav } from "@/lib/audio-export";
 
 const tools = {
@@ -36,7 +36,7 @@ export function MediaWorkspace({ mode }: { mode: Mode }) {
   const [end, setEnd] = useState("");
   const [codec, setCodec] = useState("vp8");
   const [height, setHeight] = useState("720");
-  const [bitrate, setBitrate] = useState("1200");
+  const [bitrate, setBitrate] = useState("auto");
   const [fps, setFps] = useState("30");
   const [depth, setDepth] = useState("16");
   const [mono, setMono] = useState(false);
@@ -94,6 +94,7 @@ export function MediaWorkspace({ mode }: { mode: Mode }) {
   async function run() {
     if (!source || busy || ((trimming || frame) && !validTime)) return;
     setBusy(true);
+    setResult(null);
     setError("");
     setStatus("");
     setProgress(0);
@@ -116,7 +117,8 @@ export function MediaWorkspace({ mode }: { mode: Mode }) {
         suffix = trimming ? "_clip" : compressing ? "_compressed" : "_converted";
         blob = await recordVideo(source.file, {
           mimeType: "video/webm;codecs=" + codec + ",opus", fps: Number(fps),
-          maxHeight: compressing ? Number(height) : undefined, bitrate: compressing ? Number(bitrate) * 1000 : undefined,
+          maxHeight: compressing ? Number(height) : undefined, bitrate: compressing && bitrate !== "auto" ? Number(bitrate) * 1000 : undefined,
+          automaticBitrate: compressing && bitrate === "auto",
           start: trimming ? from : undefined, end: trimming ? to : undefined,
           cancelled: () => stopped.current, onProgress: setProgress,
         });
@@ -135,9 +137,14 @@ export function MediaWorkspace({ mode }: { mode: Mode }) {
   }
 
   const playerEvents = {
-    onLoadedMetadata: (event: React.SyntheticEvent<HTMLMediaElement>) => {
-      const length = event.currentTarget.duration;
-      setDuration(Number.isFinite(length) ? length : 0);
+    onLoadedMetadata: async (event: React.SyntheticEvent<HTMLMediaElement>) => {
+      const media = event.currentTarget;
+      try {
+        const length = await readMediaDuration(media);
+        if (player.current === media) setDuration(length);
+      } catch {
+        if (player.current === media) setError("Could not read the duration of this media file.");
+      }
     },
     onTimeUpdate: (event: React.SyntheticEvent<HTMLMediaElement>) => {
       if (clipEnd.current !== null && event.currentTarget.currentTime >= clipEnd.current) {
@@ -197,7 +204,7 @@ export function MediaWorkspace({ mode }: { mode: Mode }) {
               <label className="block text-sm font-medium">Frame rate<select aria-label="Frame rate" className="mt-2 block h-10 w-full rounded-xl border bg-background px-3" value={fps} onChange={e => setFps(e.target.value)}>{[24, 25, 30, 60].map(n => <option key={n}>{n}</option>)}</select></label>
               {compressing && <div className="grid grid-cols-2 gap-3">
                 <label className="block text-sm font-medium">Max height<select aria-label="Max height" className="mt-2 block h-10 w-full rounded-xl border bg-background px-3" value={height} onChange={e => setHeight(e.target.value)}>{[360, 480, 720, 1080, 2160].map(n => <option key={n} value={n}>{n}p</option>)}</select></label>
-                <label className="block text-sm font-medium">Bitrate<select aria-label="Bitrate" className="mt-2 block h-10 w-full rounded-xl border bg-background px-3" value={bitrate} onChange={e => setBitrate(e.target.value)}>{[400, 800, 1200, 2000, 4000].map(n => <option key={n} value={n}>{n} kb/s</option>)}</select></label>
+                <label className="block text-sm font-medium">Bitrate<select aria-label="Bitrate" className="mt-2 block h-10 w-full rounded-xl border bg-background px-3" value={bitrate} onChange={e => setBitrate(e.target.value)}><option value="auto">Automatic · based on source bitrate</option>{[400, 800, 1200, 2000, 4000].map(n => <option key={n} value={n}>{n} kb/s</option>)}</select></label>
               </div>}
               <p className="text-sm text-muted-foreground">Export runs at playback speed. Keep this tab open until it finishes.</p>
             </>}

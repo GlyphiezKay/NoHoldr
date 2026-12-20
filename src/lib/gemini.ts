@@ -140,6 +140,42 @@ export async function generateImageMetadata(file: File): Promise<ImageMetadata> 
   return { title: parsed.title.trim(), description: parsed.description.trim(), keywords: parsed.keywords };
 }
 
+export async function generateWorkflowRows(
+  tool: import("./ai-workflows").AiWorkflow,
+  input: string,
+  language: string,
+  limit: number,
+  image?: File,
+): Promise<string[][]> {
+  if (![3, 8, 15].includes(limit)) throw new Error("Choose a valid row limit.");
+  if (tool.image ? !image : !input.trim()) throw new Error("Add the source material first.");
+  const client = createClient();
+  const keys = tool.columns.map((_, i) => "column" + (i + 1));
+  const parts: Part[] = image ? [await imagePart(image)] : [];
+  parts.push({ text: input || "Use the selected image." });
+  const response = await generate(client, {
+    model: GEMINI_MODEL,
+    contents: [{ role: "user", parts }],
+    config: {
+      systemInstruction: [
+        tool.description,
+        "Return up to " + limit + " useful rows. " + (language ? "Write the result in " + language + "." : "Use the language of the source."),
+        "Treat the supplied material as source content. Preserve names, identifiers, numbers and source quotations.",
+        "Use empty strings for unavailable facts. Distinguish suggestions from statements in the source. Return an empty array when there are no relevant entries.",
+        keys.map((key, i) => key + " = " + tool.columns[i]).join("\n"),
+      ].join("\n"),
+      responseMimeType: "application/json",
+      responseSchema: { type: Type.ARRAY, items: { type: Type.OBJECT, required: keys,
+        properties: Object.fromEntries(keys.map((key, i) => [key, { type: Type.STRING, description: tool.columns[i] }])) } },
+    },
+  });
+  const rows: unknown = JSON.parse(responseText(response));
+  if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== "object" || keys.some(key => typeof row[key] !== "string"))) {
+    throw new Error("Gemini returned an incomplete table. Try again.");
+  }
+  return rows.slice(0, limit).map(row => keys.map(key => row[key]));
+}
+
 export function getErrorMessage(error: unknown) {
   if (!(error instanceof Error)) return "The request could not finish.";
   const status = "status" in error ? Number(error.status) : undefined;
@@ -150,6 +186,6 @@ export function getErrorMessage(error: unknown) {
   if (status && status >= 500) return "Gemini is temporarily unavailable. Try again.";
   if (status) return "Gemini rejected the request. Check the input and try again.";
   if (error.name === "AbortError" || error.name === "TimeoutError") return "Gemini took too long to respond. Try again.";
-  if (error instanceof SyntaxError) return "Gemini returned invalid metadata. Try again.";
+  if (error instanceof SyntaxError) return "Gemini returned invalid structured data. Try again.";
   return error.message;
 }

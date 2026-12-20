@@ -14,6 +14,11 @@ self.onmessage = async ({ data: { input, operation, password } }) => {
             const info = await inspect(bytes, password);
             if (!info.encrypted) throw new Error('This PDF is already unencrypted.');
             result = await decrypt(bytes, password);
+        } else if (operation === 'compress-images') {
+            const attempt = await run(['--object-streams=generate', '--recompress-flate', '--compression-level=9',
+                '--optimize-images', 'input.pdf', 'output.pdf'], { 'input.pdf': bytes });
+            if (![0, 3].includes(attempt.exitCode) || !attempt.files['output.pdf']) throw new Error('Could not optimize the PDF images.');
+            result = { bytes: attempt.files['output.pdf'], warnings: attempt.stderr.split(/\r?\n/).filter(Boolean) };
         } else if (operation === 'optimize') {
             result = await optimize(bytes, { objectStreams: 'generate', compressStreams: true, recompressFlate: true });
         } else if (operation === 'repair') {

@@ -1,9 +1,9 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 
-export async function openPdf(file: Blob) {
+export async function openPdf(file: Blob | string) {
   const { pdfjsLib } = await import("./pdfjs-setup");
   return pdfjsLib.getDocument({
-    data: new Uint8Array(await file.arrayBuffer()),
+    ...(typeof file === "string" ? { url: file } : { data: new Uint8Array(await file.arrayBuffer()) }),
     isEvalSupported: false,
     cMapUrl: "/pdf-engine/cmaps/",
     cMapPacked: true,

@@ -24,6 +24,7 @@ export const pdfGroups: DirectoryGroup[] = [
   {
     title: "Organize pages", icon: ArrowUpDown, tone: "rose",
     tools: [
+      { name: "Interleave PDF Pages", href: "/pdf/interleave", icon: Columns2, description: "Alternate pages from separate scans and optionally reverse back-side scans." },
       { name: "Merge PDFs", href: "/pdf/merge", icon: Merge, description: "Combine files in the order you choose." },
       { name: "Split PDF", href: "/pdf/split", icon: Split, description: "Extract a page range from a PDF." },
       { name: "Extract Pages", href: "/pdf/extract", icon: FileText, description: "Select specific pages and arrange them in one new PDF." },
@@ -103,6 +104,7 @@ export const imageGroups: DirectoryGroup[] = [
   { title: "Edit and create", icon: SquarePen, tone: "rose", tools: [
     { name: "Crop Images", href: "/image/crop", icon: Crop, description: "Select a crop by hand or apply a batch crop." },
     { name: "Rotate and Flip", href: "/image/rotate", icon: RotateCw, description: "Rotate or mirror multiple images in one batch." },
+    { name: "Photo Contact Sheet", href: "/image/contact-sheet", icon: Images, description: "Arrange photos in a printable grid with optional filenames." },
     { name: "Photo Editor", href: "/image/edit", icon: SquarePen, description: "Adjust colors and exposure or place a caption." },
     { name: "Watermark Images", href: "/image/watermark", icon: Stamp, description: "Add a text watermark or logo." },
     { name: "Meme Generator", href: "/image/meme", icon: Type, description: "Add customizable top and bottom text." },

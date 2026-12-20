@@ -226,8 +226,8 @@
 .studio-thumbnail {
   position: relative;
   display: grid;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: clamp(4.25rem, 9vw, 6rem);
+  height: clamp(4.25rem, 9vw, 6rem);
   flex: none;
   place-items: center;
   overflow: hidden;
@@ -242,12 +242,13 @@
   height: 100%;
   object-fit: contain;
 }
-.studio-thumbnail-image img, .studio-thumbnail-image video {
-  opacity: 0;
-  background: var(--background);
+.studio-preview-button { position: absolute; inset: 0; width: 100%; cursor: zoom-in; }
+.studio-preview-button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.studio-preview-label, .studio-preview-missing {
+  position: absolute; inset: auto 0 0; padding: 2px; text-align: center;
+  font-size: 0.65rem; line-height: 1.2; background: rgb(20 26 24 / 84%); color: white;
 }
-.studio-thumbnail-image [data-loaded="true"] { opacity: 1; }
-.studio-thumbnail-image { pointer-events: none; }
+.studio-thumbnail-image img, .studio-thumbnail-image video { background: var(--background); }
 
 .studio-flow {
   display: grid;

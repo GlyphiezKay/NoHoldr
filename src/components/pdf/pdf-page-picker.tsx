@@ -124,7 +124,7 @@ function PageGrid({ file, total, value, label, single, ranges, disabled, allowAn
           <Button type="button" variant="outline" size="icon-sm" aria-label="Next pages" disabled={disabled || currentBatch === lastBatch} onClick={() => setBatch(currentBatch + 1)}><ChevronRight /></Button>
         </div>}
       </div>
-      <div role="group" aria-label={label + " page tiles"} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4.25rem),1fr))] gap-2">
+      <div role="group" aria-label={label + " page tiles"} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,6rem),1fr))] gap-2">
         {Array.from({ length: end - start + 1 }, (_, index) => {
           const page = start + index;
           const pressed = order.has(page) || rangeStart === page;
@@ -162,38 +162,41 @@ function usePagePreviews(file: File, start: number, end: number) {
   const [previews, setPreviews] = useState<{ file: File; start: number; images: Record<number, string> }>();
 
   useEffect(() => {
-    if (!enabled || file.size > 64 * 1024 * 1024) return;
+    if (!enabled) return;
     let cancelled = false;
     let release: (() => Promise<void>) | undefined;
 
     async function render() {
       const { openPdf, renderPdfCanvas } = await import("@/lib/pdf-render");
       if (cancelled) return;
-      const task = await openPdf(file);
-      let destroyed = false;
-      release = async () => {
-        if (destroyed) return;
-        destroyed = true;
-        await task.destroy();
-      };
+      const sourceUrl = URL.createObjectURL(file);
       try {
-        if (cancelled) { void task.promise.catch(() => {}); return; }
-        const pdf = await task.promise;
-        const images: Record<number, string> = {};
-        for (let number = start; number <= Math.min(end, pdf.numPages) && !cancelled; number++) {
-          const page = await pdf.getPage(number);
-          const { canvas } = await renderPdfCanvas(page, 144);
-          try {
-            images[number] = canvas.toDataURL("image/jpeg", 0.75);
-          } finally {
-            canvas.width = canvas.height = 0;
-            page.cleanup();
+        const task = await openPdf(sourceUrl);
+        let destroyed = false;
+        release = async () => {
+          if (destroyed) return;
+          destroyed = true;
+          await task.destroy();
+        };
+        try {
+          if (cancelled) { void task.promise.catch(() => {}); return; }
+          const pdf = await task.promise;
+          const images: Record<number, string> = {};
+          for (let number = start; number <= Math.min(end, pdf.numPages) && !cancelled; number++) {
+            const page = await pdf.getPage(number);
+            const { canvas } = await renderPdfCanvas(page, 320);
+            try {
+              images[number] = canvas.toDataURL("image/jpeg", 0.9);
+              if (!cancelled) setPreviews({ file, start, images: { ...images } });
+            } finally {
+              canvas.width = canvas.height = 0;
+              page.cleanup();
+            }
           }
+        } finally {
+          await release();
         }
-        if (!cancelled) setPreviews({ file, start, images });
-      } finally {
-        await release();
-      }
+      } finally { URL.revokeObjectURL(sourceUrl); }
     }
 
     void render().catch(() => { /* Page buttons remain usable with icons. */ });

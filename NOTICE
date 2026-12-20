@@ -38,6 +38,7 @@
 
 | Component | License | Source |
 |-----------|---------|--------|
+| **fix-webm-duration** | MIT | [github.com/yusitnikov/fix-webm-duration](https://github.com/yusitnikov/fix-webm-duration) |
 | **FFmpeg.wasm** | MIT (wrapper) / LGPL (core) | [github.com/ffmpegwasm/ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) |
 
 > ⚠️ FFmpeg core libraries are LGPL/GPL licensed. Review license terms before distribution.

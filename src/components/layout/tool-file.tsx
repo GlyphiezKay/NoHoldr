@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, File, FileText, Film, Image as ImageIcon } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { formatBytes } from "@/lib/download-manager";
 import { useThumbnails } from "./thumbnail-preference";
 
@@ -20,17 +21,18 @@ export function FileThumbnail({ blob, name }: { blob: Blob; name: string }) {
   const kind = fileKind(blob, name);
   const Icon = icons[kind];
   return (
-    <span className="studio-thumbnail" data-file-thumbnail={kind} aria-hidden="true">
-      <Icon size={22} />
-      {enabled && (kind === "pdf" || kind === "image" || kind === "video") &&
-        <FileThumbnailImage key={name} blob={blob} kind={kind} />}
+    <span className="studio-thumbnail" data-file-thumbnail={kind}>
+      <Icon size={22} aria-hidden="true" />
+      {enabled && (kind !== "file") &&
+        <FileThumbnailImage key={name} blob={blob} kind={kind} name={name} />}
     </span>
   );
 }
 
-function FileThumbnailImage({ blob, kind }: { blob: Blob; kind: "pdf" | "image" | "video" }) {
+function FileThumbnailImage({ blob, kind, name }: { blob: Blob; name: string; kind: "pdf" | "image" | "video" | "audio" }) {
   const root = useRef<HTMLSpanElement>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState<Blob>();
   const [preview, setPreview] = useState<{ blob: Blob; url: string }>();
 
   useEffect(() => {
@@ -47,7 +49,7 @@ function FileThumbnailImage({ blob, kind }: { blob: Blob; kind: "pdf" | "image" 
   }, []);
 
   useEffect(() => {
-    if (!ready || (kind === "pdf" && blob.size > 64 * 1024 * 1024)) return;
+    if (!ready) return;
     let cancelled = false;
     let url: string | undefined;
     let destroy: (() => Promise<void>) | undefined;
@@ -61,30 +63,33 @@ function FileThumbnailImage({ blob, kind }: { blob: Blob; kind: "pdf" | "image" 
     async function firstPage() {
       const { openPdf, renderPdfCanvas, canvasBytes } = await import("@/lib/pdf-render");
       if (cancelled) return;
-      const task = await openPdf(blob);
-      let destroyed = false;
-      destroy = async () => {
-        if (destroyed) return;
-        destroyed = true;
-        await task.destroy();
-      };
+      const sourceUrl = URL.createObjectURL(blob);
       try {
-        if (cancelled) { void task.promise.catch(() => {}); return; }
-        const document = await task.promise;
-        const page = await document.getPage(1);
-        if (cancelled) return;
-        const { canvas } = await renderPdfCanvas(page, 160);
+        const task = await openPdf(sourceUrl);
+        let destroyed = false;
+        destroy = async () => {
+          if (destroyed) return;
+          destroyed = true;
+          await task.destroy();
+        };
         try {
-          show(await canvasBytes(canvas));
+          if (cancelled) { void task.promise.catch(() => {}); return; }
+          const document = await task.promise;
+          const page = await document.getPage(1);
+          if (cancelled) return;
+          const { canvas } = await renderPdfCanvas(page, 1000);
+          try {
+            show(await canvasBytes(canvas));
+          } finally {
+            canvas.width = canvas.height = 0;
+          }
         } finally {
-          canvas.width = canvas.height = 0;
+          await destroy();
         }
-      } finally {
-        await destroy();
-      }
+      } finally { URL.revokeObjectURL(sourceUrl); }
     }
 
-    if (kind === "pdf") void firstPage().catch(() => { /* Leave the file icon visible. */ });
+    if (kind === "pdf") void firstPage().catch(() => { if (!cancelled) setFailed(blob); });
     else show(blob);
 
     return () => {
@@ -97,10 +102,28 @@ function FileThumbnailImage({ blob, kind }: { blob: Blob; kind: "pdf" | "image" 
   const url = preview?.blob === blob ? preview.url : undefined;
   return (
     <span ref={root} className="studio-thumbnail-image">
-      {url && (kind === "video" ?
-        <video key={url} src={url} muted playsInline preload="auto" onLoadedData={event => { event.currentTarget.dataset.loaded = "true"; }} /> :
-        // eslint-disable-next-line @next/next/no-img-element -- Thumbnails use local object URLs.
-        <img key={url} src={url} alt="" decoding="async" onLoad={event => { event.currentTarget.dataset.loaded = "true"; }} />)}
+      {failed === blob ? <span className="studio-preview-missing">Preview unavailable</span> : url && (
+        <Dialog>
+          <DialogTrigger asChild>
+            <button type="button" className="studio-preview-button" aria-label={"Preview " + name}>
+              {kind === "video" ? <video key={url} src={url} muted playsInline preload="metadata"
+                onLoadedMetadata={event => { const v = event.currentTarget; if (Number.isFinite(v.duration)) v.currentTime = Math.min(0.5, v.duration / 2); }}
+                onError={() => setFailed(blob)} /> : kind !== "audio" &&
+                // eslint-disable-next-line @next/next/no-img-element -- The preview uses a local object URL.
+                <img key={url} src={url} alt="" onError={() => setFailed(blob)} />}
+              <span className="studio-preview-label">{kind === "audio" ? "Listen" : "Preview"}</span>
+            </button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-3xl">
+            <DialogTitle className="pr-6 wrap-anywhere">{name}</DialogTitle>
+            <DialogDescription>{kind === "pdf" ? "First page" : "Local file preview"}</DialogDescription>
+            {kind === "video" ? <video src={url} controls playsInline className="mx-auto max-h-[65vh] max-w-full" /> :
+              kind === "audio" ? <audio src={url} controls className="w-full" /> :
+              // eslint-disable-next-line @next/next/no-img-element -- The preview uses a local object URL.
+              <img src={url} alt={name} className="mx-auto max-h-[65vh] max-w-full object-contain" />}
+          </DialogContent>
+        </Dialog>
+      )}
     </span>
   );
 }

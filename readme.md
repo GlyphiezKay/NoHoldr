@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>A browser toolbox for PDFs, images, audio, video, and data.</strong>
+  <strong>200 browser tools for documents, images, media, data, and AI.</strong>
   <br />
   Process files on your device, with Google Gemini available as an opt-in tool.
 </p>
@@ -34,13 +34,13 @@ The example uses a four-page sample PDF. Pick **4** and then **2**, or type `4, 
 
 | Workspace | What you can do |
 | --- | --- |
-| **[PDF](https://noholdr.vercel.app/pdf)** · 36 tools | Organize pages, compress to a target size, repair PDFs, run English or Indonesian OCR, fill forms, sign, redact, compare pages, and convert documents. |
-| **[Image](https://noholdr.vercel.app/image)** · 17 tools | Batch compress, resize, crop, and convert images. Edit photos, remove a chosen background color, manage metadata, or build an animated GIF. |
-| **[Media](https://noholdr.vercel.app/media)** · 7 tools | Trim or convert audio and video, compress video, extract an audio track, and save a frame. |
+| **[PDF](https://noholdr.vercel.app/pdf)** · 37 tools | Interleave front and back scans, organize pages, compress automatically or to a target size, repair PDFs, run English or Indonesian OCR, fill forms, sign, redact, compare pages, and convert documents. |
+| **[Image](https://noholdr.vercel.app/image)** · 18 tools | Batch compress, resize, crop, and convert images. Edit photos, remove a chosen background color, manage metadata, build a contact sheet, or export an animated GIF. |
+| **[Media](https://noholdr.vercel.app/media)** · 8 tools | Trim or convert audio and video, compress video, extract an audio track, save a frame, or convert SRT and WebVTT captions. |
 | **[Convert](https://noholdr.vercel.app/convert)** | Start with Smart Convert’s file detection or open a dedicated image, audio, video, or document converter. |
-| **[Files](https://noholdr.vercel.app/files)** · 5 tools | Create and extract ZIPs, preview batch renames, compare files for duplicates, and calculate SHA-256 checksums. |
-| **[Data](https://noholdr.vercel.app/data)** · 16 tools | Format JSON, inspect CSV, preview Markdown, test regex, generate QR codes, and convert timestamps or units. |
-| **[AI](https://noholdr.vercel.app/ai)** · 4 tools | Chat, summarize text, describe images, or generate image metadata with your Gemini API key. |
+| **[Files](https://noholdr.vercel.app/files)** · 6 tools | Split and rejoin binary files, create and extract ZIPs, preview batch renames, compare files for duplicates, and calculate SHA-256 checksums. |
+| **[Data](https://noholdr.vercel.app/data)** · 69 tools | Format JSON, inspect CSV, preview Markdown, test regex, generate QR codes, convert timestamps or units, clean text, transpose and filter tables, compare nested JSON, and calculate descriptive statistics. |
+| **[AI](https://noholdr.vercel.app/ai)** · 59 tools | Turn notes into action trackers, build flashcards and quizzes, review translations, and read charts or receipts. Edit generated tables and download CSV or JSON. |
 
 <details>
 <summary><strong>Conversion formats</strong></summary>
@@ -83,7 +83,7 @@ The file tools process inputs in your browser. Local storage holds preferences s
 
 NoHoldr uses Next.js, TypeScript, and Tailwind CSS. The main processing engines are PDF.js, pdf-lib, qpdf WASM, Tesseract.js, LibreOffice WASM, Canvas, Web Audio, and MediaRecorder.
 
-`pnpm check` runs the same tests, lint, type checks, and production build as [GitHub Actions](https://github.com/GlyphiezKay/NoHoldr/actions/workflows/ci.yml). Tool routes live in [src/app](src/app), shared components in [src/components](src/components), and processing code in [src/lib](src/lib).
+`pnpm check` runs the same tests, lint, type checks, and production build as [GitHub Actions](https://github.com/GlyphiezKay/NoHoldr/actions/workflows/ci.yml). With NoHoldr running locally and Google Chrome installed, run `pnpm test:browser` to verify PDF and image downloads, PDF text and form preservation, thumbnail privacy, the 44 additional local transforms, and the 55 new AI table workflows. The browser suite uses simulated Gemini responses and runs without an API key. Set `NOHOLDR_TEST_URL` to test a different local port. Tool routes live in [src/app](src/app), shared components in [src/components](src/components), and processing code in [src/lib](src/lib).
 
 ## License
 

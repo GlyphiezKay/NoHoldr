@@ -63,8 +63,8 @@ const MIME_CATEGORIES: Record<string, FileCategory> = {
     "application/json": "data",
     "text/csv": "data",
     "text/plain": "data",
-    "application/vnd.ms-excel": "data",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "data",
+    "application/vnd.ms-excel": "document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "document",
 
     // Archives
     "application/zip": "archive",
@@ -96,7 +96,7 @@ const EXTENSION_CATEGORIES: Record<string, FileCategory> = {
 
     // Data
     json: "data", csv: "data", txt: "data", xml: "data", md: "data", markdown: "data", tsv: "data",
-    xls: "data", xlsx: "data",
+    xls: "document", xlsx: "document", ods: "document", ppt: "document", pptx: "document", odp: "document", html: "document", htm: "document",
 
     // Archives
     zip: "archive", rar: "archive", "7z": "archive",
@@ -122,7 +122,7 @@ export function detectFileType(file: File): DetectedFile {
     let category = Object.hasOwn(MIME_CATEGORIES, mimeType) ? MIME_CATEGORIES[mimeType] : undefined;
 
     // Fall back to extension
-    if ((!category || mimeType === "text/plain") && Object.hasOwn(EXTENSION_CATEGORIES, extension)) {
+    if ((!category || (mimeType === "text/plain" || mimeType === "application/vnd.ms-excel")) && Object.hasOwn(EXTENSION_CATEGORIES, extension)) {
         category = EXTENSION_CATEGORIES[extension];
     }
 

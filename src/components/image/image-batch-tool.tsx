@@ -22,7 +22,7 @@ const modes = {
 } as const;
 
 export type ImageBatchMode = keyof typeof modes;
-type Settings = { format: ImageFormat; quality: number; target: number; maxWidth: number; angle: number; flipX: boolean; flipY: boolean; factor: number; matte: string; iconSize: number };
+type Settings = { format: ImageFormat; quality: number; automatic: boolean; target: number; maxWidth: number; angle: number; flipX: boolean; flipY: boolean; factor: number; matte: string; iconSize: number };
 type Item = { id: string; file: File; output?: { blob: Blob; name: string; detail: string }; error?: string };
 
 async function processImage(file: File, mode: ImageBatchMode, settings: Settings) {
@@ -68,7 +68,14 @@ async function processImage(file: File, mode: ImageBatchMode, settings: Settings
     });
     return { ...result, keep: result.blob === file };
   }
-  const result = await render(1, settings.quality);
+  let result = await render(1, settings.quality);
+  if (mode === "compress" && settings.automatic && result.blob.size > file.size * 0.8) {
+    for (const quality of [0.65, 0.48]) {
+      const candidate = await render(1, quality);
+      if (candidate.blob.size < result.blob.size) result = candidate;
+      if (result.blob.size <= file.size * 0.8) break;
+    }
+  }
   if (mode === "compress" && adjusted === 1 && result.blob.size >= file.size) return { ...original, keep: true };
   return { ...result, keep: false };
 }
@@ -77,6 +84,7 @@ export function ImageBatchTool({ mode, fromConvert = false }: { mode: ImageBatch
   const info = modes[mode];
   const [items, setItems] = useState<Item[]>([]);
   const [format, setFormat] = useState<ImageFormat>(mode === "compress" || mode === "convert" ? "webp" : "png");
+  const [automatic, setAutomatic] = useState(true);
   const [quality, setQuality] = useState("82");
   const [limit, setLimit] = useState("");
   const [target, setTarget] = useState("");
@@ -109,12 +117,12 @@ export function ImageBatchTool({ mode, fromConvert = false }: { mode: ImageBatch
     const maxWidth = limit ? Number(limit) : 0;
     if ((limit && (!Number.isInteger(maxWidth) || maxWidth < 1 || maxWidth > 16384)) ||
       (target && (!Number.isSafeInteger(Number(target)) || Number(target) < 1 || Number(target) > 204800)) ||
-      !quality || Number(quality) < 1 || Number(quality) > 100) {
+      (!(mode === "compress" && (automatic || target)) && (!quality || Number(quality) < 1 || Number(quality) > 100))) {
       setProblem("Enter a valid width, quality, or target size.");
       return;
     }
 
-    const settings = { format, target: Number(target) * 1024, quality: Number(quality) / 100, maxWidth,
+    const settings = { format, automatic, target: Number(target) * 1024, quality: mode === "compress" && automatic ? 0.82 : Number(quality) / 100, maxWidth,
       angle: mode === "rotate" ? angle : 0, flipX, flipY, factor: Number(factor), matte, iconSize };
     stopped.current = false;
     setBusy(true);
@@ -133,7 +141,7 @@ export function ImageBatchTool({ mode, fromConvert = false }: { mode: ImageBatch
           const name = result.keep ? item.file.name : imageOutputName(item.file, info.suffix, format);
           const parts = [result.width + " × " + result.height + " px"];
           if (result.keep) parts.push("Original kept");
-          else if (mode === "compress") parts.push(Math.round((1 - result.blob.size / item.file.size) * 100) + "% smaller");
+          else if (mode === "compress") parts.push(result.blob.size <= item.file.size ? Math.round((1 - result.blob.size / item.file.size) * 100) + "% smaller" : "Resized to requested width");
           if (settings.target) parts.push(result.blob.size <= settings.target ? "Target met" : "Target not reached");
           item.output = { blob: result.blob, name: uniqueImageName(name, used), detail: parts.join(" · ") };
           succeeded++;
@@ -182,8 +190,9 @@ export function ImageBatchTool({ mode, fromConvert = false }: { mode: ImageBatch
               {formats.map(value => <option key={value} value={value}>{imageFormats[value].label}</option>)}
             </select></label>
             {(format === "jpeg" || format === "webp" || format === "avif") && <label className="block text-sm font-medium">Quality (%)
-              <Input className="mt-2" type="number" min="1" max="100" disabled={mode === "compress" && Boolean(target)} value={quality} onChange={event => setQuality(event.target.value)} />
+              <Input className="mt-2" type="number" min="1" max="100" disabled={mode === "compress" && (automatic || Boolean(target))} value={quality} onChange={event => setQuality(event.target.value)} />
             </label>}
+            {mode === "compress" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={automatic} disabled={Boolean(target)} onChange={event => setAutomatic(event.target.checked)} />Choose quality automatically at the current dimensions</label>}
             {opaqueFormat(format) && <label className="flex items-center gap-2 text-sm font-medium">Background for transparent pixels <input type="color" value={matte} onChange={event => setMatte(event.target.value)} /></label>}
             {mode === "compress" && <label className="block text-sm font-medium">Target size per image (KB, optional)
               <Input className="mt-2" type="number" min="1" max="204800" placeholder="e.g. 300" value={target} onChange={event => setTarget(event.target.value)} />

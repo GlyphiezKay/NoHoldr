@@ -8,7 +8,7 @@ import { downloadFile, downloadAsZip } from "@/lib/download-manager";
 import { openLocalImage, makeImageCanvas, encodeCanvas } from "@/lib/image-processing";
 import { openPdf, renderPdfCanvas } from "@/lib/pdf-render";
 import { fileStem } from "@/lib/file-utilities";
-import { officeToPdf } from "@/lib/office-pdf";
+import { officeInputMode, officeToPdf } from "@/lib/office-pdf";
 import { exportWav } from "@/lib/audio-export";
 import { ToolPanel, ToolWorkspace } from "@/components/layout/tool-workspace";
 import { FilePicker } from "@/components/ui/file-picker";
@@ -138,7 +138,9 @@ export default function SmartConvertPage() {
             }
             // Document to PDF
             else if (detectedFile.category === "document" && selectedFormat.id === "pdf") {
-                const blob = await officeToPdf(file, "word", setWarning);
+                const mode = officeInputMode(detectedFile.extension);
+                if (!mode) throw new Error("Unsupported document format.");
+                const blob = await officeToPdf(file, mode, setWarning);
                 results.push({ name: fileStem(file.name) + ".pdf", blob });
                 setWarning(null);
             }
@@ -254,7 +256,7 @@ export default function SmartConvertPage() {
     const formatGroups = detectedFile ? (CATEGORY_FORMAT_GROUPS[detectedFile.category] || []).map(group => ({
         ...group,
         formats: group.formats.filter(format => {
-            if (detectedFile.category === "document") return detectedFile.extension === "docx";
+            if (detectedFile.category === "document") return Boolean(officeInputMode(detectedFile.extension));
             if (detectedFile.category === "data") return (detectedFile.extension === "csv" && format.id === "json") || (detectedFile.extension === "json" && format.id === "csv");
             return true;
         }),
@@ -275,7 +277,7 @@ export default function SmartConvertPage() {
                 if (files.length > 1) { setError("Choose one file at a time."); return; }
                 handleFile(files[0]);
               }} />
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Try an image, PDF, DOCX, audio, video, CSV, or JSON file.</p>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Try an image, PDF, Office document, HTML, audio, video, CSV, or JSON file.</p>
           </ToolPanel>
 
             <ToolPanel stage="settings" title="Output format" description={detectedFile ? "Select a format and run the conversion." : "Add a source file to see its available formats."}>
@@ -289,7 +291,7 @@ export default function SmartConvertPage() {
                         {group.formats.map(format => (
                           <label key={format.id} className="relative block cursor-pointer rounded-xl border p-3 has-checked:border-primary has-checked:bg-accent has-focus-visible:outline-2 has-disabled:cursor-not-allowed">
                             <input className="sr-only" type="radio" name="format" value={format.id} checked={selectedFormat?.id === format.id}
-                              disabled={isConverting} onChange={() => { setSelectedFormat(format); setError(null); }} />
+                              disabled={isConverting} onChange={() => { setSelectedFormat(format); setConvertedBlobs([]); setWarning(null); setError(null); }} />
                             <span className="block text-sm font-semibold">{format.format}</span>
                             <span className="block text-sm text-muted-foreground">{format.description}</span>
                           </label>

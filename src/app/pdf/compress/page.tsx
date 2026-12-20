@@ -13,6 +13,7 @@ import { downloadFile, formatBytes } from "@/lib/download-manager";
 import { compressPdf, scanLevels, type CompressionOptions } from "@/lib/pdf-compression";
 
 const modes = [
+  { id: "auto", name: "Automatic compression", description: "Reduce embedded photos and optimize the document. Keeps text, links, and forms. No target size needed." },
   { id: "text", name: "Keep text selectable", description: "Optimize the PDF structure without turning pages into images. Best for text documents. Savings may be small." },
   { id: "scan", name: "Shrink scanned pages", description: "Rebuild pages as compressed images. Text selection, clickable links, and interactive forms are lost in the compressed copy." },
 ] as const;
@@ -20,7 +21,7 @@ const maxFileBytes = 200 * 1024 * 1024;
 
 export default function CompressPDFPage() {
   const [file, setFile] = useState<File | null>(null);
-  const [mode, setMode] = useState<CompressionOptions["mode"]>("text");
+  const [mode, setMode] = useState<CompressionOptions["mode"]>("auto");
   const [level, setLevel] = useState<number>(1);
   const [target, setTarget] = useState("");
   const [running, setRunning] = useState(false);
@@ -56,7 +57,7 @@ export default function CompressPDFPage() {
       return;
     }
     const targetBytes = mode === "scan" && target ? value * 1024 : undefined;
-    const options: CompressionOptions = mode === "text" ? { mode } : { mode, level, targetBytes };
+    const options: CompressionOptions = mode === "scan" ? { mode, level, targetBytes } : { mode };
     setError("");
     setResult(null);
     setStatus("Opening PDF…");
@@ -88,7 +89,7 @@ export default function CompressPDFPage() {
             <legend className="mb-2 text-sm font-semibold">Compression method</legend>
             {modes.map(option => (
               <label key={option.id} className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-primary has-checked:bg-accent">
-                <input type="radio" name="compression-mode" className="mt-1 size-4 shrink-0 accent-primary" checked={mode === option.id} onChange={() => setMode(option.id)} />
+                <input type="radio" name="compression-mode" className="mt-1 size-4 shrink-0 accent-primary" checked={mode === option.id} onChange={() => { setMode(option.id); setResult(null); setError(""); }} />
                 <span>
                   <span className="block text-sm font-semibold">{option.name}</span>
                   <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{option.description}</span>
@@ -97,15 +98,15 @@ export default function CompressPDFPage() {
             ))}
             {mode === "scan" && (
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-sm font-medium">Quality without a target
-                  <select className="mt-2 h-9 w-full rounded-md border bg-background px-2 disabled:opacity-50" value={level} disabled={Boolean(target)} onChange={event => setLevel(Number(event.target.value))}>
+                <label className="block text-sm font-medium">Starting quality without a target
+                  <select className="mt-2 h-9 w-full rounded-md border bg-background px-2 disabled:opacity-50" value={level} disabled={Boolean(target)} onChange={event => { setLevel(Number(event.target.value)); setResult(null); }}>
                     {scanLevels.map(option => <option key={option.index} value={option.index}>{option.label}</option>)}
                   </select>
                 </label>
                 <label className="block text-sm font-medium">Target size in KB (optional)
-                  <Input className="mt-2" type="number" min="1" max="204800" value={target} onChange={event => setTarget(event.target.value)} placeholder="e.g. 500" />
+                  <Input className="mt-2" type="number" min="1" max="204800" value={target} onChange={event => { setTarget(event.target.value); setResult(null); }} placeholder="e.g. 500" />
                 </label>
-                <p className="text-sm text-muted-foreground sm:col-span-2">With a target set, NoHoldr automatically tests multiple quality levels and keeps the closest result it finds below the limit. Some PDFs stay smaller even at the highest quality tested.</p>
+                <p className="text-sm text-muted-foreground sm:col-span-2">Without a target, a smaller preset is tried if the first one saves no space. With a target set, NoHoldr automatically tests multiple quality levels and keeps the closest result it finds below the limit. Some PDFs stay smaller even at the highest quality tested.</p>
               </div>
             )}
           </fieldset>
@@ -132,7 +133,7 @@ export default function CompressPDFPage() {
                 </Button>
               </div>
               <p role="status" className="mt-3 text-sm text-muted-foreground">
-                {reduced ? formatBytes(file.size - result.blob.size) + " saved" : "The original is the smallest copy found."}
+                {reduced ? formatBytes(file.size - result.blob.size) + " saved" : "The original is the smallest copy found. For a smaller flattened copy, try Shrink scanned pages and set a KB target."}
               </p>
               {result.targetBytes && <p className="mt-2 text-sm font-medium">
                 {result.blob.size <= result.targetBytes ? "Target met" : "Target not reached"} · {formatBytes(result.targetBytes)}

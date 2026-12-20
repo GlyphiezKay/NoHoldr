@@ -2,6 +2,7 @@ type VideoOptions = {
     mimeType?: string;
     fps?: number;
     bitrate?: number;
+    automaticBitrate?: boolean;
     scale?: number;
     maxHeight?: number;
     start?: number;
@@ -10,7 +11,7 @@ type VideoOptions = {
     onProgress?: (percent: number) => void;
 };
 
-function waitFor(video: HTMLVideoElement, event: string): Promise<void> {
+function waitFor(video: HTMLMediaElement, event: string): Promise<void> {
     return new Promise((resolve, reject) => {
         const cleanup = () => {
             clearTimeout(timer);
@@ -23,6 +24,22 @@ function waitFor(video: HTMLVideoElement, event: string): Promise<void> {
         video.addEventListener(event, success, { once: true });
         video.addEventListener("error", failure, { once: true });
     });
+}
+
+// Some local WebM recordings omit duration metadata. Seeking to their end
+// lets the media element discover the last timestamp before editing.
+export async function readMediaDuration(media: HTMLMediaElement) {
+    if (Number.isFinite(media.duration) && media.duration > 0) return media.duration;
+    const position = media.currentTime;
+    const endSeek = waitFor(media, "seeked");
+    media.currentTime = Number.MAX_SAFE_INTEGER;
+    await endSeek;
+    const length = Number.isFinite(media.duration) ? media.duration : media.currentTime;
+    const restore = waitFor(media, "seeked");
+    media.currentTime = position;
+    await restore;
+    if (!Number.isFinite(length) || length <= 0 || length >= Number.MAX_SAFE_INTEGER) throw new Error("The media duration could not be read.");
+    return length;
 }
 
 export async function extractVideoFrame(file: File, time: number, mimeType: string): Promise<Blob> {
@@ -71,7 +88,8 @@ export async function recordVideo(file: File, options: VideoOptions = {}): Promi
         video.src = url;
         await loaded;
         const start = Math.max(0, options.start ?? 0);
-        const end = Math.min(video.duration, options.end ?? video.duration);
+        const duration = await readMediaDuration(video);
+        const end = Math.min(duration, options.end ?? duration);
         if (!Number.isFinite(end) || end <= start || !video.videoWidth) throw new Error("Invalid video duration or dimensions.");
         if (start !== video.currentTime) {
             const seeked = waitFor(video, "seeked");
@@ -84,16 +102,21 @@ export async function recordVideo(file: File, options: VideoOptions = {}): Promi
         canvas.height = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
         const ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("Canvas is unavailable.");
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        stream = canvas.captureStream(options.fps ?? 30);
-        audio = new AudioContext();
+        audio = new AudioContext({ latencyHint: "interactive" });
         const source = audio.createMediaElementSource(video);
         const destination = audio.createMediaStreamDestination();
         source.connect(destination);
+        await audio.resume();
+        await video.play();
+        // Start the canvas clock after the source is playing to avoid an
+        // opening still frame while the audio device is warming up.
+        stream = canvas.captureStream(options.fps ?? 30);
         destination.stream.getAudioTracks().forEach(track => stream!.addTrack(track));
-        // Resume playback audio alongside video, after constructing the graph.
-        const audioReady = audio.resume();
-        recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: options.bitrate });
+        const budget = Math.min(4_000_000, Math.max(64_000, file.size * 8 / duration * 0.68));
+        const audioBitrate = Math.min(96_000, Math.round(budget * 0.18));
+        recorder = new MediaRecorder(stream, options.automaticBitrate
+            ? { mimeType, videoBitsPerSecond: Math.round(budget - audioBitrate), audioBitsPerSecond: audioBitrate }
+            : { mimeType, videoBitsPerSecond: options.bitrate });
         const activeRecorder = recorder;
         const chunks: Blob[] = [];
         const stop = () => { if (activeRecorder.state !== "inactive") activeRecorder.stop(); };
@@ -109,16 +132,17 @@ export async function recordVideo(file: File, options: VideoOptions = {}): Promi
             video.onended = stop;
         });
         activeRecorder.start();
-        const playback = video.play();
         const draw = () => {
             if (options.cancelled?.() || video.ended || video.currentTime >= end) { video.pause(); stop(); return; }
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             options.onProgress?.(Math.min(100, Math.round((video.currentTime - start) / (end - start) * 100)));
             frame = requestAnimationFrame(draw);
         };
-        await Promise.race([Promise.all([playback, audioReady]), result]);
         draw();
-        return await result;
+        const recorded = await result;
+        if (options.cancelled?.()) return recorded;
+        const { default: fixWebmDuration } = await import("fix-webm-duration");
+        return await fixWebmDuration(recorded, Math.round((end - start) * 1000), { logger: false });
     } finally {
         cancelAnimationFrame(frame);
         video.pause();

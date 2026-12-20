@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import { Input } from "@/components/ui/input";
 import { downloadFile, formatBytes } from "@/lib/download-manager";
-import { runPdfEngine, type PdfEngineOperation } from "@/lib/pdf-engine";
+import { runPdfEngine } from "@/lib/pdf-engine";
 
 const copy = {
   protect: { title: "Protect PDF", description: "Encrypt a PDF with AES-256 and require a password to open it.", label: "Encrypt PDF", suffix: "protected" },
@@ -17,7 +17,7 @@ const copy = {
   repair: { title: "Repair PDF", description: "Attempt to rebuild a damaged PDF and check the structure of the recovered copy.", label: "Repair PDF", suffix: "repaired" },
 } as const;
 
-export function PdfEngineTool({ operation }: { operation: Exclude<PdfEngineOperation, "optimize"> }) {
+export function PdfEngineTool({ operation }: { operation: keyof typeof copy }) {
   const text = copy[operation];
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");

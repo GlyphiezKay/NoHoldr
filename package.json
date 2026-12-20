@@ -15,6 +15,7 @@
     "start": "next start",
     "lint": "eslint --max-warnings 0",
     "test": "node --test tests/*.test.mjs",
+    "test:browser": "node --test tests/browser/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "check": "pnpm test && pnpm lint && pnpm typecheck && pnpm build"
   },
@@ -44,6 +45,7 @@
     "docx": "9.16.0",
     "exifr": "7.1.3",
     "file-saver": "^2.0.5",
+    "fix-webm-duration": "1.0.6",
     "gifenc": "1.0.3",
     "jszip": "^3.10.1",
     "lucide-react": "^0.562.0",
@@ -69,6 +71,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "playwright-core": "1.63.0",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.4.0",
     "typescript": "^5"

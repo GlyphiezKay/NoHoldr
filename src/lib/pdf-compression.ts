@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PDFDocument } from "pdf-lib";
+import { compressPdfPhotos } from "./pdf-photo-compression";
 import { findCompressionTarget } from "./compression-target";
 import { pdfBytesToBlob } from "./pdf-utils";
 import { runPdfEngine } from "./pdf-engine";
@@ -18,7 +19,7 @@ export const scanLevels = [
 ] as const;
 
 export type CompressionOptions =
-  | { mode: "text" }
+  | { mode: "text" | "auto" }
   | { mode: "scan"; level: number; targetBytes?: number };
 
 type Progress = (percent: number, message: string) => void;
@@ -52,20 +53,32 @@ async function renderCopy(
 
 export async function compressPdf(file: File, options: CompressionOptions, onProgress: Progress) {
   onProgress(5, "Opening PDF…");
-  if (options.mode === "text") {
+  if (options.mode !== "scan") {
     const doc = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+    let candidate = file;
+    if (options.mode === "auto") {
+      onProgress(20, "Compressing embedded photos while preserving text…");
+      if (await compressPdfPhotos(doc)) {
+        const copy = pdfBytesToBlob(await doc.save({ addDefaultPage: false }));
+        if (copy.size < candidate.size) candidate = new File([copy], file.name, { type: "application/pdf" });
+      }
+    }
     onProgress(65, "Optimizing the PDF structure…");
-    const { blob } = await runPdfEngine(file, "optimize");
-    return { blob: blob.size < file.size ? blob : file, pages: doc.getPageCount() };
+    const { blob } = await runPdfEngine(candidate, options.mode === "auto" ? "compress-images" : "optimize");
+    return { blob: blob.size < candidate.size ? blob : candidate, pages: doc.getPageCount() };
   }
 
   const task = await openPdf(file);
   try {
     const pdf = await task.promise;
-    const blob: Blob = options.targetBytes
+    let blob: Blob = options.targetBytes
       ? await findCompressionTarget<Blob>(file, options.targetBytes, (quality, pass, count) =>
           renderCopy(pdf, { scale: 0.45 + quality * 2.8, quality: 0.23 + quality * 0.74 }, pass, count, onProgress))
       : await renderCopy(pdf, rasterPresets[options.level], 0, 1, onProgress);
+    if (!options.targetBytes && blob.size >= file.size && options.level < rasterPresets.length - 1) {
+      const smaller = await renderCopy(pdf, rasterPresets[2], 0, 1, (_, message) => onProgress(95, "Trying a smaller scan · " + message));
+      if (smaller.size < blob.size) blob = smaller;
+    }
     onProgress(100, "Ready.");
     return { blob: blob.size < file.size ? blob : file, pages: pdf.numPages };
   } finally {

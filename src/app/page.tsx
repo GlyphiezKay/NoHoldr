@@ -6,11 +6,13 @@ import { ArrowDownRight, ArrowLeftRight, ArrowRight, ArrowUpRight, LockKeyhole, 
 import { ToolSearch } from "@/components/layout/tool-search";
 import { toolCategories } from "@/lib/tool-categories";
 import { imageGroups, matchesTool, pdfGroups } from "@/lib/tool-directory";
+import { aiGroups, converters, dataGroups, filesGroups, mediaGroups } from "@/lib/utility-catalog";
 import styles from "./home.module.css";
 
 const pdfTools = pdfGroups.flatMap(group => group.tools);
 const imageTools = imageGroups.flatMap(group => group.tools);
-const searchableTools = [...new Map([...imageTools, ...pdfTools].map(tool => [tool.href, tool])).values()];
+const allTools = [...imageTools, ...pdfTools, ...converters, ...[...aiGroups, ...dataGroups, ...filesGroups, ...mediaGroups].flatMap(group => group.tools)];
+const searchableTools = [...new Map(allTools.map(tool => [tool.href, tool])).values()];
 const shortcuts = [
   ...searchableTools.filter(tool => ["/pdf/compress", "/image/resize", "/pdf/merge"].includes(tool.href)),
   { name: "Create a QR code", href: "/data/qr-code", icon: QrCode },
@@ -37,7 +39,7 @@ export default function Home() {
 
         <section className={styles.launcher} aria-labelledby="launcher-title">
           <h2 id="launcher-title"><Zap size={19} aria-hidden="true" /> Find a tool</h2>
-          <ToolSearch label="Search PDF and image tools" placeholder="Search PDF and image tools" query={query} onChange={setQuery} />
+          <ToolSearch label="Search all tools" placeholder="Search all tools" query={query} onChange={setQuery} />
           <p className={styles.launcherLabel} role="status">
             {searching ? `${matches.length} ${matches.length === 1 ? "tool" : "tools"} found` : "Quick access"}
           </p>
@@ -53,7 +55,7 @@ export default function Home() {
       </section>
 
       <section id="tools" className={styles.catalog} aria-labelledby="tools-title">
-        <h2 id="tools-title">Browse by category</h2>
+        <h2 id="tools-title">Browse {searchableTools.length} tools by category</h2>
         <ul className={styles.featured}>
           {[{ ...pdf, count: pdfTools.length }, { ...image, count: imageTools.length }].map(category => (
             <li key={category.href}>

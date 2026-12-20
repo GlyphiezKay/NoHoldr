@@ -8,6 +8,11 @@ export const officeExtensions = {
   archive: ["pdf"],
 } as const;
 
+export function officeInputMode(extension: string) {
+  const modes = ["word", "excel", "powerpoint", "html"] as const;
+  return modes.find(mode => (officeExtensions[mode] as readonly string[]).includes(extension));
+}
+
 let engineQueue = Promise.resolve();
 
 async function convert(file: File, mode: OfficeFormat, report: (message: string) => void) {

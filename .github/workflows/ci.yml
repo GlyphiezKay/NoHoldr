@@ -22,3 +22,10 @@ jobs:
           node-version: '24'
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - name: Verify browser tools in Chrome
+        env:
+          NOHOLDR_TEST_URL: http://127.0.0.1:3000
+        run: |
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 > "$RUNNER_TEMP/noholdr.log" 2>&1 &
+          curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 "$NOHOLDR_TEST_URL" -o /dev/null
+          pnpm test:browser

@@ -1,4 +1,4 @@
-export type PdfEngineOperation = "protect" | "unlock" | "repair" | "optimize";
+export type PdfEngineOperation = "protect" | "unlock" | "repair" | "optimize" | "compress-images";
 
 type EngineReply = { output: ArrayBuffer; warnings: number } | { error: string };
 
